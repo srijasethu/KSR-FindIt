@@ -1,6 +1,7 @@
 # 🏫 KSR-FindIt — Campus Lost & Found Intelligent Platform
 
-A full-stack, privacy-first, intelligent Lost & Found web platform engineered for **KSR Educational Institutions**. 
+KSR-FindIt is a privacy-first campus Lost & Found platform designed for KSR Educational Institutions. It helps students and faculty report lost items, register found items securely, identify potential matches, verify ownership, and complete safe handovers through campus security.
+ **KSR Educational Institutions**. 
 
 Built with **Public Lost Listings + Strictly Private Confidential Found Records + 5-Factor Intelligent Matching Engine + Location Proximity + Human Ownership Verification + Dual Handover Confirmation**.
 
@@ -8,16 +9,17 @@ Built with **Public Lost Listings + Strictly Private Confidential Found Records 
 
 ## 🚀 Quick Start (Zero External Database Setup Required)
 
-The application uses an abstracted **JSON Repository Layer** that works out-of-the-box without requiring MySQL, PostgreSQL, MongoDB, or Supabase.
+The pplication uses an abstracted **JSON Repository Layer** that works out-of-the-box without requiring MySQL, PostgreSQL, MongoDB, or Supabase.
 
 ### 1. Start the Backend API
 
 ```bash
 cd backend
 npm install
-npm run seed     # Seeds demo users, lost items, private found records & demo matches
+npm run seed     # Seeds the demo user, lost items, private found records & demo matches
 npm start        # Starts the Express REST API on http://localhost:5000
 ```
+
 
 ### 2. Start the Frontend Client
 
@@ -60,7 +62,7 @@ Repository Layer (UserRepository, LostReportRepository, etc.)
 Persistence Engine (JsonPersistence / Future MySQLPersistence)
 ```
 
-Controllers and business logic **never execute storage/FS commands directly**. All operations pass through repository interfaces.
+Controllers and business logic **never execute storage/FS commands directly**. All operations pass through repository interfaces..!
 
 ---
 
@@ -80,6 +82,7 @@ When you are ready to connect a real production database (e.g. MySQL or PostgreS
    export const lostReportRepository = new MySqlLostReportRepository(dbPool);
    ```
 3. The rest of the entire application (Controllers, Services, Matching Algorithms, Frontend) will continue running seamlessly without touching a single line of code.
+
 
 ---
 
