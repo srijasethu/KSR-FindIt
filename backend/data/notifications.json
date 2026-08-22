@@ -1,0 +1,22 @@
+[
+  {
+    "id": "notif-1",
+    "userId": "user_vignesh",
+    "title": "🔔 Possible Match Found",
+    "message": "Someone may have found your Apple AirPods Pro near College Canteen around 11:00 AM.",
+    "link": "/messages?conv=conv-airpods-01",
+    "type": "MATCH_ALERT",
+    "read": false,
+    "createdAt": "2026-08-22T08:38:13.184Z"
+  },
+  {
+    "id": "notif-2",
+    "userId": "user_srija",
+    "title": "✨ 93% Strong Match Detected",
+    "message": "Your found item matches a lost report for Apple AirPods Pro by Vignesh.",
+    "link": "/matches?foundId=found-201",
+    "type": "FINDER_MATCH",
+    "read": true,
+    "createdAt": "2026-08-22T08:38:13.184Z"
+  }
+]

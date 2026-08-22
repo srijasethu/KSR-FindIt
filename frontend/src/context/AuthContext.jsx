@@ -1,92 +1,129 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { authApi } from '../services/api';
 import { demoUsers } from '../data/ksrCampusData';
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  // Default to Vignesh (Lost Item Reporter) as active user
+  const [token, setToken] = useState(() => localStorage.getItem('ksr_token') || '');
+  
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem('ksr_findit_current_user');
-    if (saved) {
+    const storedToken = localStorage.getItem('ksr_token');
+    if (saved && storedToken) {
       try {
         return JSON.parse(saved);
       } catch (e) {
-        return demoUsers[0];
+        return null;
       }
     }
-    return demoUsers[0]; // Vignesh
+    // If no token exists, default to unauthenticated null state
+    return null;
   });
 
-  const [users, setUsers] = useState(demoUsers);
+  const [loading, setLoading] = useState(false);
+  const [availableUsers, setAvailableUsers] = useState(demoUsers);
 
+  // Sync token and user profile on mount
   useEffect(() => {
-    localStorage.setItem('ksr_findit_current_user', JSON.stringify(currentUser));
-  }, [currentUser]);
+    const fetchMe = async () => {
+      const storedToken = localStorage.getItem('ksr_token');
+      if (storedToken) {
+        try {
+          const res = await authApi.getMe();
+          if (res?.data?.user) {
+            setCurrentUser(res.data.user);
+            localStorage.setItem('ksr_findit_current_user', JSON.stringify(res.data.user));
+          }
+        } catch (err) {
+          console.warn('Token expired or server unreachable.');
+          if (err?.status === 401) {
+            logout();
+          }
+        }
+      }
+    };
+    fetchMe();
+  }, []);
 
-  // Quick switch role for seamless demo testing
-  const switchUser = (userId) => {
-    const target = users.find((u) => u.id === userId) || demoUsers.find((u) => u.id === userId);
-    if (target) {
-      setCurrentUser(target);
+  // Quick switch role for demo testing using real backend JWT token
+  const switchUser = async (userId) => {
+    try {
+      setLoading(true);
+      const res = await authApi.switchPersona(userId);
+      if (res?.data?.token && res?.data?.user) {
+        setToken(res.data.token);
+        setCurrentUser(res.data.user);
+        localStorage.setItem('ksr_token', res.data.token);
+        localStorage.setItem('ksr_findit_current_user', JSON.stringify(res.data.user));
+        return res.data.user;
+      }
+    } catch (err) {
+      console.error('Error switching persona:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const login = (email, password) => {
-    const found = users.find((u) => u.email.toLowerCase() === email.toLowerCase());
-    if (found) {
-      setCurrentUser(found);
-      return { success: true, user: found };
+  const login = async (email, password) => {
+    try {
+      setLoading(true);
+      const res = await authApi.login(email, password);
+      if (res?.data?.token && res?.data?.user) {
+        setToken(res.data.token);
+        setCurrentUser(res.data.user);
+        localStorage.setItem('ksr_token', res.data.token);
+        localStorage.setItem('ksr_findit_current_user', JSON.stringify(res.data.user));
+        return { success: true, user: res.data.user };
+      }
+      throw new Error(res?.message || 'Login failed');
+    } catch (err) {
+      console.error('Login error:', err);
+      throw err;
+    } finally {
+      setLoading(false);
     }
-    // Create or fallback
-    const newUser = {
-      id: `user_${Date.now()}`,
-      name: email.split('@')[0],
-      email,
-      role: 'STUDENT',
-      roleTitle: 'Student Member',
-      collegeId: 'KSR-2024-STU-999',
-      department: 'Campus General',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-      itemsReturned: 0,
-      trustScore: 'New Member',
-    };
-    setUsers((prev) => [...prev, newUser]);
-    setCurrentUser(newUser);
-    return { success: true, user: newUser };
   };
 
-  const register = (userData) => {
-    const newUser = {
-      id: `user_${Date.now()}`,
-      name: userData.name,
-      email: userData.email,
-      role: 'STUDENT',
-      roleTitle: 'Student Member',
-      collegeId: userData.collegeId || 'KSR-2024-STU-999',
-      department: userData.department || 'Campus Department',
-      avatar: userData.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-      itemsReturned: 0,
-      trustScore: 'New Member',
-    };
-    setUsers((prev) => [...prev, newUser]);
-    setCurrentUser(newUser);
-    return { success: true, user: newUser };
+  const register = async (userData) => {
+    try {
+      setLoading(true);
+      const res = await authApi.register(userData);
+      if (res?.data?.token && res?.data?.user) {
+        setToken(res.data.token);
+        setCurrentUser(res.data.user);
+        localStorage.setItem('ksr_token', res.data.token);
+        localStorage.setItem('ksr_findit_current_user', JSON.stringify(res.data.user));
+        return { success: true, user: res.data.user };
+      }
+      throw new Error(res?.message || 'Registration failed');
+    } catch (err) {
+      console.error('Registration error:', err);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const logout = () => {
-    // Reset to default demo user or prompt
-    setCurrentUser(demoUsers[0]);
+    localStorage.removeItem('ksr_token');
+    localStorage.removeItem('ksr_findit_current_user');
+    setToken('');
+    setCurrentUser(null);
   };
 
   return (
     <AuthContext.Provider
       value={{
         currentUser,
+        token,
+        loading,
+        isAuthenticated: Boolean(currentUser && token),
         switchUser,
         login,
         register,
         logout,
-        availableUsers: demoUsers,
+        availableUsers,
         isAdmin: currentUser?.role === 'ADMIN',
       }}
     >

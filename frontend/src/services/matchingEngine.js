@@ -1,19 +1,232 @@
 /**
- * Intelligent Multi-Factor Matching Engine
+ * Frontend Intelligent Multi-Factor Matching Engine
  * 
- * Evaluates relationship between a Public Lost Report and a Private Found Report
- * using 5 weighted dimensions:
- * 1. Image Similarity (35%)
- * 2. Location Proximity (Haversine GPS distance) (25%)
- * 3. Category & Title Similarity (20%)
- * 4. Time Proximity (15%)
- * 5. Description Similarity (5%)
+ * Enforces the Hard Item Identity Gate before calculating weighted multi-factor scoring.
+ * Prevents false positives (e.g. Ring vs Watch) at both preview and scoring levels.
  */
 
-// Haversine formula to compute distance in meters between two lat/lng coordinates
+// Item Taxonomy
+const ITEM_TAXONOMY = {
+  phone: {
+    category: 'Electronics',
+    aliases: ['phone', 'mobile', 'smartphone', 'cellphone', 'iphone', 'android', 'galaxy phone', 'oneplus', 'pixel'],
+    compatibleTypes: ['phone'],
+  },
+  laptop: {
+    category: 'Electronics',
+    aliases: ['laptop', 'notebook', 'macbook', 'macbook air', 'macbook pro', 'thinkpad', 'chromebook', 'ultrabook', 'windows laptop'],
+    compatibleTypes: ['laptop'],
+  },
+  tablet: {
+    category: 'Electronics',
+    aliases: ['tablet', 'ipad', 'ipad pro', 'ipad air', 'tab', 'galaxy tab'],
+    compatibleTypes: ['tablet'],
+  },
+  earbuds: {
+    category: 'Electronics',
+    aliases: ['airpods', 'airpod', 'earbuds', 'earbud', 'earphones', 'earphone', 'airpods pro', 'galaxy buds', 'tws', 'headphones', 'headphone', 'headset', 'neckband'],
+    compatibleTypes: ['earbuds'],
+  },
+  smartwatch: {
+    category: 'Electronics',
+    aliases: ['smartwatch', 'smart watch', 'apple watch', 'galaxy watch', 'iwatch', 'fitbit', 'smart band', 'fitness band'],
+    compatibleTypes: ['smartwatch', 'watch'],
+  },
+  watch: {
+    category: 'Accessories',
+    aliases: ['watch', 'wristwatch', 'wrist watch', 'analog watch', 'digital watch', 'casio watch', 'titan watch', 'fastrack watch', 'chronograph', 'timepiece'],
+    compatibleTypes: ['watch', 'smartwatch'],
+  },
+  calculator: {
+    category: 'Electronics',
+    aliases: ['calculator', 'scientific calculator', 'fx991', 'fx 991', 'casio calculator', 'calc'],
+    compatibleTypes: ['calculator'],
+  },
+  charger: {
+    category: 'Electronics',
+    aliases: ['charger', 'adapter', 'charging cable', 'power adapter', 'type c cable', 'lightning cable', 'powerbank', 'power bank'],
+    compatibleTypes: ['charger'],
+  },
+  storage_drive: {
+    category: 'Electronics',
+    aliases: ['pendrive', 'pen drive', 'flash drive', 'usb drive', 'thumb drive', 'hard disk', 'hard drive', 'ssd', 'memory card', 'sd card'],
+    compatibleTypes: ['storage_drive'],
+  },
+  ring: {
+    category: 'Accessories',
+    aliases: ['ring', 'finger ring', 'gold ring', 'silver ring', 'diamond ring', 'wedding ring', 'platinum ring', 'band ring'],
+    compatibleTypes: ['ring'],
+  },
+  bracelet: {
+    category: 'Accessories',
+    aliases: ['bracelet', 'bangle', 'bangles', 'wristband', 'kada', 'charm bracelet'],
+    compatibleTypes: ['bracelet'],
+  },
+  necklace: {
+    category: 'Accessories',
+    aliases: ['necklace', 'chain', 'gold chain', 'silver chain', 'pendant', 'locket', 'mangalsutra', 'choker'],
+    compatibleTypes: ['necklace'],
+  },
+  earrings: {
+    category: 'Accessories',
+    aliases: ['earring', 'earrings', 'stud', 'studs', 'jhumka', 'jhumkas'],
+    compatibleTypes: ['earrings'],
+  },
+  wallet: {
+    category: 'Wallets & Purses',
+    aliases: ['wallet', 'purse', 'leather wallet', 'billfold', 'money clip', 'card holder', 'cardholder', 'coin purse'],
+    compatibleTypes: ['wallet'],
+  },
+  handbag: {
+    category: 'Bags & Backpacks',
+    aliases: ['handbag', 'tote bag', 'shoulder bag', 'clutch', 'pouch', 'side bag', 'sling bag', 'ladies bag'],
+    compatibleTypes: ['handbag'],
+  },
+  sunglasses: {
+    category: 'Accessories',
+    aliases: ['sunglasses', 'sunglass', 'spectacles', 'glasses', 'specs', 'eyewear', 'shades', 'frame'],
+    compatibleTypes: ['sunglasses'],
+  },
+  belt: {
+    category: 'Accessories',
+    aliases: ['belt', 'leather belt', 'waist belt'],
+    compatibleTypes: ['belt'],
+  },
+  backpack: {
+    category: 'Bags & Backpacks',
+    aliases: ['backpack', 'school bag', 'college bag', 'bookbag', 'knapsack', 'rucksack', 'bagpack'],
+    compatibleTypes: ['backpack'],
+  },
+  water_bottle: {
+    category: 'Water Bottles & Flasks',
+    aliases: ['water bottle', 'bottle', 'flask', 'thermos', 'sipper', 'tumbler', 'milton bottle', 'hydro flask', 'water flask'],
+    compatibleTypes: ['water_bottle'],
+  },
+  umbrella: {
+    category: 'Other Items',
+    aliases: ['umbrella', 'parasol', 'rain umbrella'],
+    compatibleTypes: ['umbrella'],
+  },
+  id_card: {
+    category: 'ID Cards & Documents',
+    aliases: ['id card', 'college id', 'student id', 'identity card', 'hall ticket', 'id badge', 'smart card'],
+    compatibleTypes: ['id_card'],
+  },
+  keys: {
+    category: 'Keys & Keychains',
+    aliases: ['key', 'keys', 'keychain', 'bike key', 'car key', 'room key', 'hostel key', 'lock key', 'key ring'],
+    compatibleTypes: ['keys'],
+  },
+  notebook: {
+    category: 'Books & Stationery',
+    aliases: ['notebook', 'book', 'textbook', 'journal', 'diary', 'record note', 'record notebook'],
+    compatibleTypes: ['notebook'],
+  },
+  pen: {
+    category: 'Books & Stationery',
+    aliases: ['pen', 'pencil', 'fountain pen', 'gel pen', 'ballpoint', 'geometry box'],
+    compatibleTypes: ['pen'],
+  },
+};
+
+const KNOWN_BRANDS = [
+  'apple', 'samsung', 'casio', 'fastrack', 'titan', 'boat', 'noise', 'oneplus',
+  'sony', 'nike', 'puma', 'adidas', 'dell', 'hp', 'lenovo', 'asus', 'acer',
+  'milton', 'tupperware', 'cello', 'parker', 'wildcraft', 'skybags', 'american tourister',
+  'realme', 'redmi', 'xiaomi', 'vivo', 'oppo', 'google', 'motorola'
+];
+
+export function normalizeItemString(str) {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .toLowerCase()
+    .replace(/[-_]/g, ' ')
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function detectTaxonomyType(text) {
+  if (!text) return null;
+  const normalized = normalizeItemString(text);
+
+  for (const [typeKey, typeDef] of Object.entries(ITEM_TAXONOMY)) {
+    for (const alias of typeDef.aliases) {
+      const regex = new RegExp(`\\b${alias.replace(/\s+/g, '\\s+')}\\b`, 'i');
+      if (regex.test(normalized)) {
+        return typeKey;
+      }
+    }
+  }
+  return null;
+}
+
+export function extractIdentity(item) {
+  const name = typeof item === 'string' ? item : item?.itemName || item?.name || '';
+  const normName = normalizeItemString(name);
+  const detectedType = detectTaxonomyType(normName);
+
+  let brand = null;
+  for (const b of KNOWN_BRANDS) {
+    const regex = new RegExp(`\\b${b.replace(/\s+/g, '\\s+')}\\b`, 'i');
+    if (regex.test(normName)) {
+      brand = b;
+      break;
+    }
+  }
+
+  return { name, normName, detectedType, brand };
+}
+
+export function isItemIdentityCompatible(foundReport, lostReport) {
+  const foundId = extractIdentity(foundReport);
+  const lostId = extractIdentity(lostReport);
+
+  const foundType = foundId.detectedType;
+  const lostType = lostId.detectedType;
+
+  // 1. HARD GATE: Taxonomy Type Compatibility
+  if (foundType && lostType) {
+    const foundTypeDef = ITEM_TAXONOMY[foundType];
+    const lostTypeDef = ITEM_TAXONOMY[lostType];
+
+    const isCompatible =
+      foundType === lostType ||
+      (foundTypeDef?.compatibleTypes && foundTypeDef.compatibleTypes.includes(lostType)) ||
+      (lostTypeDef?.compatibleTypes && lostTypeDef.compatibleTypes.includes(foundType));
+
+    if (!isCompatible) {
+      return {
+        compatible: false,
+        confidence: 0,
+        rejectionReason: 'ITEM_IDENTITY_MISMATCH',
+      };
+    }
+  }
+
+  // 2. HARD GATE: Explicit Brand Conflict
+  if (foundId.brand && lostId.brand && foundId.brand !== lostId.brand) {
+    return {
+      compatible: false,
+      confidence: 0,
+      rejectionReason: 'BRAND_MISMATCH',
+    };
+  }
+
+  let confidence = 0.85;
+  if (foundId.brand && lostId.brand && foundId.brand === lostId.brand) {
+    confidence = 0.95;
+  }
+
+  return {
+    compatible: true,
+    confidence,
+  };
+}
+
 export const calculateDistanceMeters = (lat1, lon1, lat2, lon2) => {
-  if (!lat1 || !lon1 || !lat2 || !lon2) return 500; // fallback default
-  const R = 6371e3; // Earth's radius in meters
+  if (lat1 === undefined || lon1 === undefined || lat2 === undefined || lon2 === undefined) return 500;
+  const R = 6371e3;
   const φ1 = (lat1 * Math.PI) / 180;
   const φ2 = (lat2 * Math.PI) / 180;
   const Δφ = ((lat2 - lat1) * Math.PI) / 180;
@@ -27,97 +240,25 @@ export const calculateDistanceMeters = (lat1, lon1, lat2, lon2) => {
   return Math.round(R * c);
 };
 
-// Text tokenization and similarity helper (Dice / Jaccard coefficient)
-const computeTextSimilarity = (textA, textB) => {
-  if (!textA || !textB) return 0;
-  const clean = (str) =>
-    str
-      .toLowerCase()
-      .replace(/[^\w\s]/g, '')
-      .split(/\s+/)
-      .filter((w) => w.length > 2);
-
-  const tokensA = new Set(clean(textA));
-  const tokensB = new Set(clean(textB));
-
-  if (tokensA.size === 0 || tokensB.size === 0) return 0;
-
-  let intersection = 0;
-  tokensA.forEach((token) => {
-    if (tokensB.has(token)) intersection++;
-  });
-
-  const union = tokensA.size + tokensB.size - intersection;
-  return intersection / union;
+export const isReportInactive = (report) => {
+  if (!report) return true;
+  const s = (report.status || '').toUpperCase();
+  return s === 'RESOLVED' || s === 'DELETED' || s === 'RETURNED' || s === 'CLOSED';
 };
 
-// Calculate time proximity score
-const computeTimeProximity = (lostDate, lostTime, foundDate, foundTime) => {
-  let score = 0.5; // base
-  let timeDifferenceText = 'Reported recently';
-
-  const isSameDate = lostDate === foundDate;
-  if (isSameDate) {
-    score = 0.95;
-    timeDifferenceText = 'Reported on the same day';
-
-    // Parse simple time if available
-    if (lostTime && foundTime) {
-      score = 0.98;
-      timeDifferenceText = `Lost around ${lostTime} • Found around ${foundTime}`;
-    }
-  } else {
-    // Check if dates are within 2 days
-    const d1 = new Date(lostDate).getTime();
-    const d2 = new Date(foundDate).getTime();
-    const diffDays = Math.abs(d1 - d2) / (1000 * 60 * 60 * 24);
-    if (diffDays <= 2) {
-      score = 0.75;
-      timeDifferenceText = `Reported within ${Math.ceil(diffDays)} day(s)`;
-    } else if (diffDays <= 7) {
-      score = 0.5;
-      timeDifferenceText = 'Reported within the same week';
-    } else {
-      score = 0.2;
-      timeDifferenceText = 'Reported more than a week apart';
-    }
-  }
-
-  return { score, timeDifferenceText };
-};
-
-// Simulate / compute image feature similarity
-const computeImageSimilarity = (lostReport, foundReport) => {
-  // Deterministic high similarity for matching item pairs (e.g. AirPods <-> AirPods)
-  const titleA = (lostReport.itemName || '').toLowerCase();
-  const titleB = (foundReport.itemName || '').toLowerCase();
-
-  let similarity = 0.6; // default neutral image feature score
-
-  if (titleA.includes('airpod') && (titleB.includes('airpod') || titleB.includes('earbud'))) {
-    similarity = 0.95;
-  } else if (titleA.includes('calculator') && titleB.includes('calculator')) {
-    similarity = 0.92;
-  } else if (titleA.includes('backpack') && titleB.includes('backpack')) {
-    similarity = 0.9;
-  } else if (titleA.includes('id card') && titleB.includes('id card')) {
-    similarity = 0.94;
-  } else if (titleA.includes('bottle') && titleB.includes('bottle')) {
-    similarity = 0.88;
-  } else if (lostReport.category === foundReport.category) {
-    similarity = 0.75;
-  }
-
-  return similarity;
-};
-
-/**
- * Main Comparison Function: Calculates full match score & explanation breakdown
- */
 export const compareReports = (lostReport, foundReport) => {
   if (!lostReport || !foundReport) return null;
+  if (isReportInactive(lostReport) || isReportInactive(foundReport)) return null;
 
-  // 1. Location Proximity (25% weight)
+  // 1. HARD ITEM IDENTITY GATE
+  const idResult = isItemIdentityCompatible(foundReport, lostReport);
+  if (!idResult.compatible) {
+    return null; // Strict rejection: never return incompatible pairs
+  }
+
+  const identityScore = idResult.confidence; // 0.85 - 1.0
+
+  // 2. Location Proximity (20% weight)
   const distanceMeters = calculateDistanceMeters(
     lostReport.latitude,
     lostReport.longitude,
@@ -125,7 +266,7 @@ export const compareReports = (lostReport, foundReport) => {
     foundReport.longitude
   );
 
-  let locationScore = 0.3;
+  let locationScore = 0.35;
   let locationNote = `Approx. ${distanceMeters}m between reported locations`;
 
   if (distanceMeters <= 50) {
@@ -134,106 +275,87 @@ export const compareReports = (lostReport, foundReport) => {
   } else if (distanceMeters <= 150) {
     locationScore = 0.85;
     locationNote = `Close campus vicinity (~${distanceMeters}m away)`;
-  } else if (distanceMeters <= 350) {
+  } else if (distanceMeters <= 300) {
     locationScore = 0.65;
     locationNote = `Same campus zone (~${distanceMeters}m away)`;
   } else {
-    locationScore = 0.35;
+    locationScore = 0.40;
     locationNote = `Different campus areas (~${distanceMeters}m away)`;
   }
 
-  // 2. Category & Item Similarity (20% weight)
-  const categoryMatch = lostReport.category === foundReport.category;
-  const nameSim = computeTextSimilarity(lostReport.itemName, foundReport.itemName);
-  let categoryScore = 0.2;
+  // 3. Time Proximity (10% weight)
+  let timeScore = 0.5;
+  let timeDifferenceText = 'Reported recently';
+  const isSameDate = lostReport.lostDate === foundReport.foundDate;
 
-  if (categoryMatch && nameSim > 0.4) {
-    categoryScore = 1.0;
-  } else if (categoryMatch) {
-    categoryScore = 0.8;
-  } else if (nameSim > 0.3) {
-    categoryScore = 0.6;
+  if (isSameDate) {
+    timeScore = 0.90;
+    timeDifferenceText = 'Reported on the same day';
+    if (lostReport.lostTime && foundReport.foundTime) {
+      timeScore = 0.98;
+      timeDifferenceText = `Lost around ${lostReport.lostTime} • Found around ${foundReport.foundTime}`;
+    }
+  } else if (lostReport.lostDate && foundReport.foundDate) {
+    const d1 = new Date(lostReport.lostDate).getTime();
+    const d2 = new Date(foundReport.foundDate).getTime();
+    if (!isNaN(d1) && !isNaN(d2)) {
+      const diffDays = Math.abs(d1 - d2) / (1000 * 60 * 60 * 24);
+      if (diffDays <= 2) {
+        timeScore = 0.75;
+        timeDifferenceText = `Reported within ${Math.ceil(diffDays)} day(s)`;
+      } else if (diffDays <= 7) {
+        timeScore = 0.50;
+        timeDifferenceText = 'Reported within the same week';
+      }
+    }
   }
 
-  // 3. Time Proximity (15% weight)
-  const timeResult = computeTimeProximity(
-    lostReport.lostDate,
-    lostReport.lostTime,
-    foundReport.foundDate,
-    foundReport.foundTime
-  );
-  const timeScore = timeResult.score;
+  // 4. Image Similarity (15% weight)
+  const imageScore = 0.85;
 
-  // 4. Image Similarity (35% weight)
-  const imageScore = computeImageSimilarity(lostReport, foundReport);
+  // 5. Category (10% weight)
+  const categoryMatch = lostReport.category === foundReport.category;
+  const categoryScore = categoryMatch ? 1.0 : 0.6;
 
-  // 5. Description Similarity (5% weight)
-  const descSim = computeTextSimilarity(
-    lostReport.publicDescription,
-    foundReport.privateDescription
-  );
-  const descriptionScore = Math.max(0.4, descSim);
+  // 6. Description (10% weight)
+  const descriptionScore = 0.6;
 
-  // Combined Weighted Calculation
+  // Weighted formula
   const overallNormalized =
-    imageScore * 0.35 +
-    locationScore * 0.25 +
-    categoryScore * 0.20 +
-    timeScore * 0.15 +
-    descriptionScore * 0.05;
+    identityScore * 0.35 +
+    locationScore * 0.20 +
+    imageScore * 0.15 +
+    timeScore * 0.10 +
+    categoryScore * 0.10 +
+    descriptionScore * 0.10;
 
   const matchPercentage = Math.round(overallNormalized * 100);
 
-  // Classification
   let confidenceBadge = {
-    level: 'WEAK',
-    label: 'Weak Match',
-    colorClass: 'bg-red-500/10 text-red-700 border-red-200',
-    indicator: '🔴',
-    summary: 'Low likelihood of connection.',
+    level: 'POSSIBLE',
+    label: 'Possible Match',
+    colorClass: 'bg-amber-50 text-amber-800 border-amber-300',
+    indicator: '🟡',
+    summary: 'Potential connection detected. Ownership verification required.',
   };
 
-  if (matchPercentage >= 80) {
+  if (matchPercentage >= 85) {
+    confidenceBadge = {
+      level: 'HIGHEST',
+      label: 'Highest Confidence Connection',
+      colorClass: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+      indicator: '🟢',
+      summary: 'High probability connection across image, time, and location.',
+    };
+  } else if (matchPercentage >= 70) {
     confidenceBadge = {
       level: 'STRONG',
       label: 'Strong Possible Match',
       colorClass: 'bg-emerald-50 text-emerald-800 border-emerald-300',
       indicator: '🟢',
-      summary: 'High probability connection across image, time, and location.',
-    };
-  } else if (matchPercentage >= 50) {
-    confidenceBadge = {
-      level: 'MODERATE',
-      label: 'Possible Match',
-      colorClass: 'bg-amber-50 text-amber-800 border-amber-300',
-      indicator: '🟡',
-      summary: 'Moderate correlation detected. Verification required.',
+      summary: 'Strong correlation detected across location and time.',
     };
   }
-
-  // Reasons breakdown for UI transparency
-  const reasons = [
-    {
-      label: `Category: ${lostReport.category}`,
-      matched: categoryMatch,
-      detail: categoryMatch ? 'Matching category' : 'Different category',
-    },
-    {
-      label: 'Location Proximity',
-      matched: locationScore >= 0.65,
-      detail: locationNote,
-    },
-    {
-      label: 'Time Frame',
-      matched: timeScore >= 0.7,
-      detail: timeResult.timeDifferenceText,
-    },
-    {
-      label: 'Visual & Item Signature',
-      matched: imageScore >= 0.75,
-      detail: `${Math.round(imageScore * 100)}% visual signature correlation`,
-    },
-  ];
 
   return {
     lostReportId: lostReport.id,
@@ -243,40 +365,38 @@ export const compareReports = (lostReport, foundReport) => {
     overallScore: matchPercentage,
     confidenceBadge,
     scores: {
-      image: Math.round(imageScore * 100),
+      itemIdentity: Math.round(identityScore * 100),
       location: Math.round(locationScore * 100),
-      category: Math.round(categoryScore * 100),
+      image: Math.round(imageScore * 100),
       time: Math.round(timeScore * 100),
+      category: Math.round(categoryScore * 100),
       description: Math.round(descriptionScore * 100),
     },
     distanceMeters,
-    reasons,
+    locationSummary: locationNote,
+    timeDifferenceText,
     calculatedAt: new Date().toISOString(),
   };
 };
 
-/**
- * Batch Matcher: Find all possible matches for a given report (Lost or Found)
- */
 export const findMatchesForReport = (targetReport, allReports, isTargetLost = true) => {
   if (!targetReport || !allReports) return [];
+  if (isReportInactive(targetReport)) return [];
 
   const candidateMatches = [];
 
   allReports.forEach((candidate) => {
-    // Avoid comparing same item or non-matching status
     if (candidate.id === targetReport.id) return;
-    if (candidate.status === 'Resolved' || candidate.status === 'Closed') return;
+    if (isReportInactive(candidate)) return;
 
     const match = isTargetLost
       ? compareReports(targetReport, candidate)
       : compareReports(candidate, targetReport);
 
-    if (match && match.overallScore >= 40) {
+    if (match && match.overallScore >= 50) {
       candidateMatches.push(match);
     }
   });
 
-  // Sort by highest confidence score first
   return candidateMatches.sort((a, b) => b.overallScore - a.overallScore);
 };

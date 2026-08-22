@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { UserCheck, Sparkles, Shield, User } from 'lucide-react';
 
 const QuickRoleSwitcher = () => {
-  const { currentUser, switchUser, availableUsers } = useAuth();
+  const { currentUser, switchUser, availableUsers, logout } = useAuth();
 
   return (
     <aside aria-label="Interactive Demo Role Switcher" className="bg-[#263330] text-[#FAF7F0] border-b border-[#384A46] text-xs py-2 px-4 sticky top-0 z-[60] shadow-sm">
@@ -50,6 +50,16 @@ const QuickRoleSwitcher = () => {
               </button>
             );
           })}
+
+          {currentUser && (
+            <button
+              onClick={() => logout()}
+              className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#4A2828] text-[#FFA8A8] hover:bg-[#5C3030] transition ml-1"
+              title="Sign out to test unauthenticated state"
+            >
+              Sign Out
+            </button>
+          )}
         </div>
       </div>
     </aside>

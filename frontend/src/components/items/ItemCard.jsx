@@ -1,13 +1,39 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { MapPin, Calendar, Tag, Search, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  MapPin,
+  Calendar,
+  Tag,
+  Search,
+  Sparkles,
+  Settings,
+  MoreVertical,
+  Edit,
+  CheckCircle2,
+  Trash2,
+  Lock,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useItems } from '../../context/ItemContext';
+import ConfirmModal from '../common/ConfirmModal';
+import EditLostReportModal from '../common/EditLostReportModal';
 
 const ItemCard = ({ item, onFoundThisClick }) => {
-  const isResolved = item.status === 'Resolved';
-  const hasPossibleMatch = item.status === 'Possible Match';
+  const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const { markLostItemAsFoundSelf, deleteLostReport } = useItems();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isFoundSelfModalOpen, setIsFoundSelfModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  const isOwner = currentUser?.id && item.userId === currentUser.id;
+  const isResolved = (item.status || '').toUpperCase() === 'RESOLVED';
+  const hasPossibleMatch = (item.status || '').toUpperCase() === 'POSSIBLE_MATCH' || item.status === 'Possible Match';
 
   return (
-    <div className="bg-[#FFFCF7] border border-[#E7E0D5] hover:border-[#5F9688] rounded-[24px] overflow-hidden shadow-premium hover:shadow-premium-lg hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group">
+    <div className="bg-[#FFFCF7] border border-[#E7E0D5] hover:border-[#5F9688] rounded-[24px] overflow-hidden shadow-premium hover:shadow-premium-lg hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group relative">
       
       {/* Image Container */}
       <div className="relative h-48 sm:h-52 w-full bg-[#F3EEE5] overflow-hidden">
@@ -21,7 +47,7 @@ const ItemCard = ({ item, onFoundThisClick }) => {
           }}
         />
 
-        {/* Top Badges */}
+        {/* Top Left Badges */}
         <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
           <span className="px-3 py-1 bg-[#E6B19A] text-white text-[10px] font-extrabold uppercase tracking-wider rounded-full shadow-sm">
             LOST ITEM
@@ -33,8 +59,14 @@ const ItemCard = ({ item, onFoundThisClick }) => {
           )}
         </div>
 
-        {/* Status Pill */}
-        <div className="absolute top-3.5 right-3.5">
+        {/* Top Right: Status / Owner Pill */}
+        <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5">
+          {isOwner && (
+            <span className="px-2.5 py-1 text-[9px] font-extrabold rounded-full bg-[#315E55] text-white shadow-sm">
+              YOUR REPORT
+            </span>
+          )}
+
           <span
             className={`px-3 py-1 text-[10px] font-bold rounded-full shadow-sm ${
               isResolved
@@ -80,29 +112,138 @@ const ItemCard = ({ item, onFoundThisClick }) => {
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="pt-2 flex items-center gap-2">
-          {!isResolved && (
-            <button
-              onClick={() => onFoundThisClick && onFoundThisClick(item)}
-              className="flex-1 py-2.5 px-3 bg-[#5F9688] hover:bg-[#315E55] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-1.5"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span>I FOUND THIS</span>
-            </button>
-          )}
+        {/* Action Buttons: Strict distinction between Owner and Public User (Section 35, 36, 37) */}
+        <div className="pt-2 flex items-center gap-2 relative">
+          {!isResolved ? (
+            isOwner ? (
+              /* REPORT OWNER VIEW: "MANAGE REPORT" (Section 37) */
+              <div className="w-full flex items-center gap-2">
+                <div className="relative flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(!menuOpen)}
+                    className="w-full py-2.5 px-3 bg-[#315E55] hover:bg-[#263330] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-1.5"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>MANAGE REPORT</span>
+                  </button>
 
-          <Link
-            to={`/items/${item.id}`}
-            className={`py-2.5 px-3 bg-[#F3EEE5] hover:bg-[#E7E0D5] text-[#315E55] text-xs font-bold rounded-xl transition text-center ${
-              isResolved ? 'w-full' : ''
-            }`}
-          >
-            Details
-          </Link>
+                  {/* Dropdown Options for Owner */}
+                  {menuOpen && (
+                    <div className="absolute left-0 bottom-full mb-2 w-48 bg-[#FFFCF7] rounded-2xl shadow-premium-lg border border-[#E7E0D5] py-2 z-30 animate-fadeIn text-xs">
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setIsFoundSelfModalOpen(true);
+                        }}
+                        className="w-full px-4 py-2 text-left font-bold text-[#315E55] hover:bg-[#DDEBE5] flex items-center gap-2"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-[#5F9688]" />
+                        <span>I Found My Item</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setIsEditModalOpen(true);
+                        }}
+                        className="w-full px-4 py-2 text-left font-semibold text-[#263330] hover:bg-[#F3EEE5] flex items-center gap-2"
+                      >
+                        <Edit className="w-4 h-4 text-[#69736F]" />
+                        <span>Edit Details</span>
+                      </button>
+
+                      <div className="border-t border-[#E7E0D5] my-1" />
+
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setIsDeleteModalOpen(true);
+                        }}
+                        className="w-full px-4 py-2 text-left font-semibold text-[#D9534F] hover:bg-[#FDF5F2] flex items-center gap-2"
+                      >
+                        <Trash2 className="w-4 h-4 text-[#D9534F]" />
+                        <span>Delete Report</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <Link
+                  to={`/items/${item.id}`}
+                  className="py-2.5 px-3 bg-[#F3EEE5] hover:bg-[#E7E0D5] text-[#315E55] text-xs font-bold rounded-xl transition text-center"
+                >
+                  View
+                </Link>
+              </div>
+            ) : (
+              /* PUBLIC USER VIEW: "I FOUND THIS" (Section 30 & 37) */
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!currentUser) {
+                      navigate('/login?redirect=/report/found');
+                    } else if (onFoundThisClick) {
+                      onFoundThisClick(item);
+                    }
+                  }}
+                  className="flex-1 py-2.5 px-3 bg-[#5F9688] hover:bg-[#315E55] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-1.5"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>I FOUND THIS</span>
+                </button>
+
+                <Link
+                  to={`/items/${item.id}`}
+                  className="py-2.5 px-3 bg-[#F3EEE5] hover:bg-[#E7E0D5] text-[#315E55] text-xs font-bold rounded-xl transition text-center"
+                >
+                  Details
+                </Link>
+              </>
+            )
+          ) : (
+            <Link
+              to={`/items/${item.id}`}
+              className="w-full py-2.5 px-3 bg-[#F3EEE5] hover:bg-[#E7E0D5] text-[#315E55] text-xs font-bold rounded-xl transition text-center"
+            >
+              View Resolved Listing
+            </Link>
+          )}
         </div>
 
       </div>
+
+      {/* Confirmation Modal: "I Found My Item" (Section 14) */}
+      <ConfirmModal
+        isOpen={isFoundSelfModalOpen}
+        onClose={() => setIsFoundSelfModalOpen(false)}
+        onConfirm={() => markLostItemAsFoundSelf(item.id)}
+        title="Found your item?"
+        message="Marking this report as found will remove it from active Lost Items and stop future matching notifications."
+        confirmText="Yes, I Found It"
+        cancelText="Cancel"
+        type="success"
+      />
+
+      {/* Confirmation Modal: "Delete Lost Report" (Section 18) */}
+      <ConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={() => deleteLostReport(item.id)}
+        title="Delete this lost report?"
+        message="This will remove the report from your active listings and stop matching for this item."
+        confirmText="Delete Report"
+        cancelText="Cancel"
+        type="danger"
+      />
+
+      {/* Edit Lost Report Modal (Section 20) */}
+      <EditLostReportModal
+        lostItem={item}
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+      />
     </div>
   );
 };

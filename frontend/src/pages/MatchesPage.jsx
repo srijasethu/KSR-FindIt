@@ -106,7 +106,7 @@ const MatchesPage = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 w-full flex-grow space-y-12">
         
         {/* TOP FEATURED MATCH CARD (Section 18) */}
-        {topMatch && (
+        {topMatch ? (
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#5F9688] flex items-center gap-1.5">
@@ -165,7 +165,7 @@ const MatchesPage = () => {
                         </span>
                       </div>
 
-                      <h3 className="text-base font-bold text-[#263330] mt-1 line-clamp-1">
+                      <h3 className="text-base font-bold text-[#263330] mt-1 line-clamp-1 capitalize">
                         {topMatch.lostReport.itemName}
                       </h3>
                       <p className="text-xs text-[#69736F] mt-0.5 line-clamp-1">
@@ -183,14 +183,22 @@ const MatchesPage = () => {
                       <Check className="w-3.5 h-3.5 text-[#5F9688]" /> Signal Breakdown:
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#69736F]">
-                      {topMatch.reasons.map((r, idx) => (
-                        <div key={idx} className="flex items-center gap-1.5">
-                          <span className={r.matched ? 'text-[#5F9688]' : 'text-[#69736F]'}>
-                            {r.matched ? '✓' : '•'}
-                          </span>
-                          <span className="truncate">{r.detail}</span>
-                        </div>
-                      ))}
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[#5F9688]">✓</span>
+                        <span>Item Identity: {topMatch.scores.itemIdentity}%</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[#5F9688]">✓</span>
+                        <span>Location: {topMatch.locationSummary}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[#5F9688]">✓</span>
+                        <span>Time: {topMatch.timeDifferenceText}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[#5F9688]">✓</span>
+                        <span>Category: {topMatch.lostReport.category}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -207,23 +215,23 @@ const MatchesPage = () => {
                     </div>
                   ) : (
                     <>
-                      {/* FINDER ACTION: "FOUND THIS ITEM" (Section 19) */}
+                      {/* FINDER ACTION: "FOUND THIS ITEM" */}
                       <button
                         onClick={() =>
                           handleFinderSelectMatch(topMatch.foundReport.id, topMatch.lostReport.id)
                         }
-                        className="w-full py-4 bg-[#5F9688] hover:bg-[#315E55] text-white font-bold text-xs rounded-full shadow-premium hover:shadow-premium-lg transition flex items-center justify-center gap-2"
+                        className="w-full py-4 bg-[#5F9688] hover:bg-[#315E55] text-white font-bold text-xs rounded-2xl shadow-premium hover:shadow-premium-lg transition flex items-center justify-center gap-2"
                       >
                         <ShieldCheck className="w-4 h-4" />
                         <span>FOUND THIS ITEM</span>
                       </button>
 
-                      {/* LOST USER ACTION: "PING FINDER" (Section 20 & 21) */}
+                      {/* LOST USER ACTION: "PING FINDER" */}
                       <button
                         onClick={() =>
                           handlePingFinder(topMatch.lostReport.id, topMatch.foundReport.id)
                         }
-                        className="w-full py-3.5 bg-[#FFFCF7] hover:bg-[#F3EEE5] text-[#315E55] border border-[#AFC7BE] font-bold text-xs rounded-full transition flex items-center justify-center gap-2"
+                        className="w-full py-3.5 bg-[#FFFCF7] hover:bg-[#F3EEE5] text-[#315E55] border border-[#AFC7BE] font-bold text-xs rounded-2xl transition flex items-center justify-center gap-2"
                       >
                         <MessageSquare className="w-4 h-4 text-[#5F9688]" />
                         <span>Ping Finder (Ask in Chat)</span>
@@ -243,68 +251,88 @@ const MatchesPage = () => {
 
             </div>
           </div>
+        ) : (
+          <div className="bg-[#FFFCF7] rounded-3xl p-12 text-center border border-[#E7E0D5] shadow-premium space-y-4 max-w-lg mx-auto my-8">
+            <div className="w-16 h-16 bg-[#DDEBE5] text-[#315E55] rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-sm">
+              ✨
+            </div>
+            <h3 className="text-xl font-bold text-[#263330]">No active matching items found</h3>
+            <p className="text-xs sm:text-sm text-[#69736F] max-w-md mx-auto font-medium">
+              The matching engine strictly prevents false positives. When two reports realistically describe the same item, they will appear here.
+            </p>
+            <div className="pt-2 flex items-center justify-center gap-3">
+              <Link
+                to="/browse"
+                className="px-5 py-2.5 bg-[#5F9688] hover:bg-[#315E55] text-white font-bold text-xs rounded-2xl shadow-sm transition"
+              >
+                Browse Lost Items
+              </Link>
+            </div>
+          </div>
         )}
 
         {/* SECONDARY MATCHES LIST */}
-        <div>
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#69736F] mb-4">
-            Other Potential Matches in System
-          </h3>
+        {secondaryMatches.length > 0 && (
+          <div>
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#69736F] mb-4">
+              Other Potential Matches in System
+            </h3>
 
-          <div className="space-y-4">
-            {secondaryMatches.map((m, idx) => (
-              <div
-                key={idx}
-                className="bg-[#FFFCF7] rounded-2xl p-6 border border-[#E7E0D5] shadow-sm hover:shadow-premium transition flex flex-col md:flex-row md:items-center justify-between gap-6"
-              >
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-14 h-14 rounded-2xl bg-[#FFF8EC] border border-[#E7B86A]/40 flex items-center justify-center flex-shrink-0">
-                    <span className="text-sm font-extrabold text-[#263330]">{m.overallScore}%</span>
-                  </div>
-
-                  <img
-                    src={m.lostReport.publicImage}
-                    alt={m.lostReport.itemName}
-                    className="w-12 h-12 rounded-xl object-cover border border-[#E7E0D5] flex-shrink-0"
-                  />
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold text-[#E6B19A] uppercase">
-                        {m.lostReport.category}
-                      </span>
-                      <span className="text-[10px] text-[#69736F]">• {m.distanceMeters}m proximity</span>
+            <div className="space-y-4">
+              {secondaryMatches.map((m, idx) => (
+                <div
+                  key={idx}
+                  className="bg-[#FFFCF7] rounded-2xl p-6 border border-[#E7E0D5] shadow-sm hover:shadow-premium transition flex flex-col md:flex-row md:items-center justify-between gap-6"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-14 h-14 rounded-2xl bg-[#FFF8EC] border border-[#E7B86A]/40 flex items-center justify-center flex-shrink-0">
+                      <span className="text-sm font-extrabold text-[#263330]">{m.overallScore}%</span>
                     </div>
 
-                    <h4 className="text-sm font-bold text-[#263330] truncate">
-                      {m.lostReport.itemName}
-                    </h4>
+                    <img
+                      src={m.lostReport.publicImage}
+                      alt={m.lostReport.itemName}
+                      className="w-12 h-12 rounded-xl object-cover border border-[#E7E0D5] flex-shrink-0"
+                    />
 
-                    <p className="text-xs text-[#69736F] truncate">
-                      📍 {m.lostReport.locationLabel} • 🕐 {m.lostReport.lostTime}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold text-[#E6B19A] uppercase">
+                          {m.lostReport.category}
+                        </span>
+                        <span className="text-[10px] text-[#69736F]">• {m.distanceMeters}m proximity</span>
+                      </div>
+
+                      <h4 className="text-sm font-bold text-[#263330] truncate capitalize">
+                        {m.lostReport.itemName}
+                      </h4>
+
+                      <p className="text-xs text-[#69736F] truncate">
+                        📍 {m.lostReport.locationLabel} • 🕐 {m.lostReport.lostTime}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 justify-end">
+                    <button
+                      onClick={() => handleFinderSelectMatch(m.foundReport.id, m.lostReport.id)}
+                      className="px-4 py-2.5 bg-[#5F9688] hover:bg-[#315E55] text-white text-xs font-bold rounded-2xl transition flex items-center gap-1.5"
+                    >
+                      <span>FOUND THIS ITEM</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <Link
+                      to={`/items/${m.lostReport.id}`}
+                      className="px-3.5 py-2.5 bg-[#F8F5EF] text-[#263330] hover:bg-[#E7E0D5] text-xs font-bold rounded-2xl transition"
+                    >
+                      View Card
+                    </Link>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-3 justify-end">
-                  <button
-                    onClick={() => handleFinderSelectMatch(m.foundReport.id, m.lostReport.id)}
-                    className="px-4 py-2.5 bg-[#5F9688] hover:bg-[#315E55] text-white text-xs font-bold rounded-full transition flex items-center gap-1.5"
-                  >
-                    <span>FOUND THIS ITEM</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <Link
-                    to={`/items/${m.lostReport.id}`}
-                    className="px-3.5 py-2.5 bg-[#F8F5EF] text-[#263330] hover:bg-[#E7E0D5] text-xs font-bold rounded-full transition"
-                  >
-                    View Card
-                  </Link>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
       </div>
 

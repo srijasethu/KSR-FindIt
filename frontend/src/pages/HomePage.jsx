@@ -29,17 +29,28 @@ const HomePage = () => {
   const [selectedLostForModal, setSelectedLostForModal] = useState(null);
   const [isFoundModalOpen, setIsFoundModalOpen] = useState(false);
 
-  // Active public lost items
-  const activeLostItems = lostReports.filter((i) => i.status !== 'Resolved');
+  // Active public lost items (Section 32)
+  const activeLostItems = lostReports.filter(
+    (i) =>
+      (i.status || '').toUpperCase() !== 'RESOLVED' &&
+      (i.status || '').toUpperCase() !== 'DELETED' &&
+      i.status !== 'Resolved'
+  );
   const recentLost = activeLostItems.slice(0, 6);
 
   // User's specific lost and found reports
-  const userLostReports = lostReports.filter((l) => l.userId === currentUser?.id);
-  const userFoundReports = foundReports.filter((f) => f.finderId === currentUser?.id);
+  const userLostReports = lostReports.filter(
+    (l) => l.userId === currentUser?.id && (l.status || '').toUpperCase() !== 'DELETED'
+  );
+  const userFoundReports = foundReports.filter(
+    (f) => f.finderId === currentUser?.id && (f.status || '').toUpperCase() !== 'DELETED'
+  );
 
   // Check if current user has any high confidence matches
-  const hasAirPodsLost = userLostReports.some((l) =>
-    l.itemName.toLowerCase().includes('airpod')
+  const hasAirPodsLost = userLostReports.some(
+    (l) =>
+      l.itemName.toLowerCase().includes('airpod') &&
+      (l.status || '').toUpperCase() !== 'RESOLVED'
   );
 
   const handleFoundThis = (lostItem) => {
@@ -53,7 +64,7 @@ const HomePage = () => {
 
       {/* 1. WELCOME & ACTION HUB HEADER */}
       <section className="bg-[#F3EEE5] text-[#263330] py-10 px-4 sm:px-6 lg:px-8 border-b border-[#E7E0D5]">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="max-w-[1600px] mx-auto px-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#5F9688]">
               Campus Lost & Found Platform
