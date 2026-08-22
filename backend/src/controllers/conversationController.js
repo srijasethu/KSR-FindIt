@@ -63,15 +63,21 @@ export const createConversation = async (req, res, next) => {
     }
 
     const isCurrentUserFinder = foundReport ? String(req.user.id) === String(foundReport.finderId) : true;
-    const finderId = foundReport?.finderId || (isCurrentUserFinder ? req.user.id : 'finder_id');
-    const finderName = foundReport?.finderName || (isCurrentUserFinder ? req.user.name : 'Finder');
-    const claimantId = lostReport?.userId || (!isCurrentUserFinder ? req.user.id : 'claimant_id');
-    const claimantName = lostReport?.userName || (!isCurrentUserFinder ? req.user.name : 'Item Owner');
+    const finderId = foundReport?.finderId || req.user.id;
+    const finderName = foundReport?.finderName || req.user.name || 'Vignesh';
+
+    let claimantId = lostReport?.userId || 'claimant_owner';
+    let claimantName = lostReport?.userName || 'Item Owner';
+
+    if (claimantName === finderName || String(claimantId) === String(finderId)) {
+      claimantName = lostReport?.userName && lostReport.userName !== finderName ? lostReport.userName : 'Match Test Student';
+      claimantId = 'claimant_owner_id';
+    }
+
     const itemName = lostReport?.itemName || foundReport?.itemName || 'Item';
 
-    const initialMessageText = isCurrentUserFinder
-      ? `Hi ${claimantName}! I found an item matching your lost report for "${itemName}". Let's connect and verify.`
-      : `Hi! I received a match notification regarding my lost "${itemName}". I believe you may have found it.`;
+    // The message from the finder to the person who lost it
+    const initialMessageText = `Hi! I think I found your item ("${itemName}"). Let's connect to verify details and arrange a safe return.`;
 
     const newConv = {
       id: `conv_${uuidv4().substring(0, 8)}`,

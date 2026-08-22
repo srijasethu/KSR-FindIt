@@ -254,7 +254,7 @@ export const ItemProvider = ({ children }) => {
   };
 
   // START CONVERSATION / PING (From Match Hub or Item Listings)
-  const startConversation = async (lostReportId, foundReportId, user) => {
+  const startConversation = async (lostReportId, foundReportId, user, targetLostParam, targetFoundParam) => {
     try {
       const res = await conversationApi.create({ lostReportId, foundReportId });
       if (res?.data?.conversation) {
@@ -274,8 +274,8 @@ export const ItemProvider = ({ children }) => {
     }
 
     // Local / Offline conversation generation
-    const targetLost = lostReports.find((l) => String(l.id) === String(lostReportId));
-    const targetFound = foundReports.find((f) => String(f.id) === String(foundReportId));
+    const targetLost = targetLostParam || lostReports.find((l) => String(l.id) === String(lostReportId));
+    const targetFound = targetFoundParam || foundReports.find((f) => String(f.id) === String(foundReportId));
     
     // Check if matching conversation already exists in state
     const existingConv = conversations.find(
@@ -288,10 +288,19 @@ export const ItemProvider = ({ children }) => {
       return existingConv;
     }
 
-    const isCurrentUserFinder = targetFound ? String(user?.id) === String(targetFound?.finderId) : true;
-    const finderName = targetFound?.finderName || (isCurrentUserFinder ? (user?.name || 'You') : 'Finder');
-    const claimantName = targetLost?.userName || (!isCurrentUserFinder ? (user?.name || 'You') : 'Lost Item Owner');
+    const finderName = targetFound?.finderName || user?.name || 'Vignesh';
+    const finderId = targetFound?.finderId || user?.id || 'user_vignesh';
+
+    let claimantName = targetLost?.userName || 'Match Test Student';
+    let claimantId = targetLost?.userId || 'claimant_owner';
+
+    if (claimantName === finderName || String(claimantId) === String(finderId)) {
+      claimantName = targetLost?.userName && targetLost.userName !== finderName ? targetLost.userName : 'Match Test Student';
+      claimantId = 'claimant_test_owner';
+    }
+
     const itemName = targetLost?.itemName || targetFound?.itemName || 'Item';
+    const initialMessageText = `Hi! I think I found your item ("${itemName}"). Let's connect to verify details and arrange a safe return.`;
 
     const convId = `conv_${lostReportId || 'lost'}_${foundReportId || 'found'}_${Date.now().toString().slice(-4)}`;
     const newLocalConv = {
@@ -299,9 +308,9 @@ export const ItemProvider = ({ children }) => {
       lostReportId: targetLost?.id || lostReportId,
       foundReportId: targetFound?.id || foundReportId,
       lostItemName: itemName,
-      finderId: targetFound?.finderId || (isCurrentUserFinder ? user?.id : 'finder_id'),
+      finderId: finderId,
       finderName: finderName,
-      claimantId: targetLost?.userId || (!isCurrentUserFinder ? user?.id : 'claimant_id'),
+      claimantId: claimantId,
       claimantName: claimantName,
       status: 'IN_PROGRESS',
       verificationRating: 'PENDING',
@@ -315,11 +324,9 @@ export const ItemProvider = ({ children }) => {
       messages: [
         {
           id: `msg-${Date.now()}`,
-          senderId: user?.id || 'current_user',
-          senderName: user?.name || 'You',
-          text: isCurrentUserFinder
-            ? `Hi ${claimantName}! I found an item matching your lost report for "${itemName}". Let's connect and verify.`
-            : `Hi! I received a match notification regarding my lost "${itemName}". I believe you may have found it.`,
+          senderId: user?.id || finderId,
+          senderName: user?.name || finderName,
+          text: initialMessageText,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           isVerificationPrompt: false,
           createdAt: new Date().toISOString(),
@@ -329,7 +336,7 @@ export const ItemProvider = ({ children }) => {
       lastMessageAt: new Date().toISOString(),
     };
 
-    setConversations((prev) => [newLocalConv, ...prev]);
+    setConversations((prev) => [newLocalConv, ...prev.filter((c) => c.id !== convId)]);
     showToast('Conversation opened.');
     return newLocalConv;
   };

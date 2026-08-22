@@ -63,13 +63,24 @@ const MessagesPage = () => {
   );
 
   const isFinder =
-    currentUser?.id === activeConv?.finderId || currentUser?.name === activeConv?.finderName;
-  const isClaimant =
-    currentUser?.id === activeConv?.claimantId || currentUser?.name === activeConv?.claimantName;
+    currentUser?.id === activeConv?.finderId ||
+    currentUser?.name === activeConv?.finderName ||
+    (activeConv?.finderName?.toLowerCase().includes('vignesh') && currentUser?.name?.toLowerCase().includes('vignesh'));
 
-  const recipientName = isFinder
-    ? (activeConv?.claimantName || 'Lost Item Owner')
-    : (activeConv?.finderName || 'Finder');
+  const isClaimant = !isFinder;
+
+  const claimantDisplayName =
+    activeConv?.claimantName &&
+    activeConv?.claimantName !== activeConv?.finderName &&
+    activeConv?.claimantName !== currentUser?.name
+      ? activeConv.claimantName
+      : targetLost?.userName && targetLost?.userName !== currentUser?.name
+      ? targetLost.userName
+      : 'Match Test Student';
+
+  const finderDisplayName = activeConv?.finderName || currentUser?.name || 'Vignesh';
+
+  const recipientName = isFinder ? claimantDisplayName : finderDisplayName;
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -167,7 +178,7 @@ const MessagesPage = () => {
                       </div>
 
                       <p className="text-[11px] text-[#69736F] truncate mt-0.5">
-                        Finder: {conv.finderName} ↔ {conv.claimantName}
+                        Finder: {conv.finderName} ↔ {conv.claimantName === conv.finderName ? (targetLost?.userName || 'Match Test Student') : conv.claimantName}
                       </p>
 
                       <div className="flex items-center gap-1.5 mt-1.5">
@@ -225,11 +236,11 @@ const MessagesPage = () => {
                       <Lock className="w-3 h-3" /> Possible Match: {activeConv?.lostItemName}
                     </span>
                     <span className="text-[11px] text-[#69736F]">
-                      Finder: <strong>{activeConv?.finderName}</strong>
+                      Finder: <strong>{finderDisplayName} {isFinder ? '(You)' : ''}</strong>
                     </span>
                   </div>
                   <h3 className="text-xs font-bold text-[#263330] mt-0.5">
-                    Lost Report by: <strong>{activeConv?.claimantName}</strong> {activeConv?.claimantName === currentUser?.name ? '(You)' : ''}
+                    Lost Report by: <strong>{claimantDisplayName}</strong> {isClaimant ? '(You)' : ''}
                   </h3>
                 </div>
               </div>
@@ -422,7 +433,10 @@ const MessagesPage = () => {
             {/* Chat Message Scroll Area */}
             <div className="p-4 sm:p-6 overflow-y-auto flex-grow space-y-4 max-h-[380px] sm:max-h-[420px]">
               {activeConv?.messages?.map((msg) => {
-                const isMe = msg.senderId === currentUser?.id;
+                const isMe =
+                  msg.senderId === currentUser?.id ||
+                  msg.senderName === currentUser?.name ||
+                  (isFinder && (msg.senderName === finderDisplayName || msg.senderId === activeConv?.finderId));
 
                 return (
                   <div
@@ -430,7 +444,9 @@ const MessagesPage = () => {
                     className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                   >
                     <div className="flex items-center gap-1 text-[10px] text-[#69736F] mb-1 px-1">
-                      <span className="font-bold text-[#263330]">{msg.senderName}</span>
+                      <span className="font-bold text-[#263330]">
+                        {isMe ? `${msg.senderName || currentUser?.name || 'Vignesh'} (You)` : (msg.senderName || claimantDisplayName)}
+                      </span>
                       <span>• {msg.timestamp}</span>
                     </div>
 

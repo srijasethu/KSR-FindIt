@@ -69,8 +69,17 @@ const MatchesPage = () => {
   };
 
   // Handle User clicking "PING" (Message the person who lost it)
-  const handlePing = async (lostId, foundId) => {
-    const conv = await startConversation(lostId, foundId, currentUser);
+  const handlePing = async (lostId, foundId, lostReportObj, foundReportObj) => {
+    const targetLost =
+      lostReportObj ||
+      lostReports.find((l) => String(l.id) === String(lostId)) ||
+      topMatch?.lostReport;
+    const targetFound =
+      foundReportObj ||
+      foundReports.find((f) => String(f.id) === String(foundId)) ||
+      topMatch?.foundReport;
+
+    const conv = await startConversation(lostId, foundId, currentUser, targetLost, targetFound);
     if (conv?.id) {
       navigate(`/messages?conv=${conv.id}`);
     } else {
@@ -233,7 +242,12 @@ const MatchesPage = () => {
                       {/* PING ACTION: "PING" */}
                       <button
                         onClick={() =>
-                          handlePing(topMatch.lostReport.id, topMatch.foundReport.id)
+                          handlePing(
+                            topMatch.lostReport.id,
+                            topMatch.foundReport.id,
+                            topMatch.lostReport,
+                            topMatch.foundReport
+                          )
                         }
                         className="w-full py-3.5 bg-[#FFFCF7] hover:bg-[#F3EEE5] text-[#315E55] border border-[#AFC7BE] font-bold text-xs rounded-2xl transition flex items-center justify-center gap-2"
                       >
@@ -326,7 +340,9 @@ const MatchesPage = () => {
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => handlePing(m.lostReport.id, m.foundReport.id)}
+                      onClick={() =>
+                        handlePing(m.lostReport.id, m.foundReport.id, m.lostReport, m.foundReport)
+                      }
                       className="px-3.5 py-2.5 bg-[#FFFCF7] hover:bg-[#F3EEE5] text-[#315E55] border border-[#AFC7BE] font-bold text-xs rounded-2xl transition flex items-center gap-1.5"
                     >
                       <MessageSquare className="w-3.5 h-3.5 text-[#5F9688]" />
