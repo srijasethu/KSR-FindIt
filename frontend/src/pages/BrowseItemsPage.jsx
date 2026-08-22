@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Search, RefreshCcw, Lock } from 'lucide-react';
+import { Search, RefreshCcw, Lock, User, Globe, PlusCircle } from 'lucide-react';
 import { useItems } from '../context/ItemContext';
+import { useAuth } from '../context/AuthContext';
 import { campusLandmarks, itemCategories } from '../data/ksrCampusData';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
@@ -10,8 +11,10 @@ import FoundConfirmationModal from '../components/common/FoundConfirmationModal'
 
 const BrowseItemsPage = () => {
   const { lostReports, fetchAllData, loading } = useItems();
+  const { currentUser } = useAuth();
   const [searchParams] = useSearchParams();
 
+  const [activeScope, setActiveScope] = useState(searchParams.get('scope') === 'my' ? 'MY_REPORTS' : 'ALL'); // ALL, MY_REPORTS
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [categoryFilter, setCategoryFilter] = useState('All Categories');
   const [locationFilter, setLocationFilter] = useState('All Locations');
@@ -31,12 +34,35 @@ const BrowseItemsPage = () => {
     }
   }, [searchParams]);
 
+  // Total counts
+  const myReportsCount = useMemo(() => {
+    if (!currentUser?.id) return 0;
+    return lostReports.filter((item) => {
+      const statusUpper = (item.status || '').toUpperCase();
+      return String(item.userId) === String(currentUser.id) && statusUpper !== 'DELETED';
+    }).length;
+  }, [lostReports, currentUser]);
+
+  const totalCampusActiveCount = useMemo(() => {
+    return lostReports.filter((item) => {
+      const statusUpper = (item.status || '').toUpperCase();
+      return statusUpper !== 'DELETED' && statusUpper !== 'RESOLVED' && item.status !== 'Resolved';
+    }).length;
+  }, [lostReports]);
+
   // Filter public lost reports strictly
   const filteredLostItems = useMemo(() => {
     return lostReports.filter((item) => {
       const statusUpper = (item.status || '').toUpperCase();
       // Soft-deleted items are never shown
       if (statusUpper === 'DELETED') return false;
+
+      // Scope Filter: My Reports vs All
+      if (activeScope === 'MY_REPORTS') {
+        if (!currentUser?.id || String(item.userId) !== String(currentUser.id)) {
+          return false;
+        }
+      }
 
       // Status Filter: ACTIVE only shows non-resolved items
       if (statusFilter === 'ACTIVE' && (statusUpper === 'RESOLVED' || item.status === 'Resolved')) return false;
@@ -62,7 +88,7 @@ const BrowseItemsPage = () => {
 
       return true;
     });
-  }, [lostReports, statusFilter, categoryFilter, locationFilter, searchTerm]);
+  }, [lostReports, activeScope, currentUser, statusFilter, categoryFilter, locationFilter, searchTerm]);
 
   const handleResetFilters = () => {
     setSearchTerm('');
@@ -114,8 +140,58 @@ const BrowseItemsPage = () => {
       </section>
 
       {/* Search & Filters Bar */}
-      <div className="max-w-[1600px] mx-auto px-6 sm:px-10 lg:px-16 py-8 w-full flex-grow space-y-8">
+      <div className="max-w-[1600px] mx-auto px-6 sm:px-10 lg:px-16 py-8 w-full flex-grow space-y-6">
         
+        {/* Scope Tabs: All Campus Items vs My Reported Listings */}
+        {currentUser && (
+          <div className="flex items-center justify-between flex-wrap gap-4 border-b border-[#E7E0D5] pb-4">
+            <div className="flex items-center gap-2 p-1.5 bg-[#FFFCF7] rounded-2xl border border-[#E7E0D5] shadow-sm">
+              <button
+                type="button"
+                onClick={() => setActiveScope('ALL')}
+                className={`px-4 py-2 text-xs font-bold rounded-xl transition flex items-center gap-2 ${
+                  activeScope === 'ALL'
+                    ? 'bg-[#5F9688] text-white shadow-sm'
+                    : 'text-[#69736F] hover:text-[#263330] hover:bg-[#F3EEE5]'
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>All Campus Lost Items</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeScope === 'ALL' ? 'bg-[#315E55] text-white' : 'bg-[#E7E0D5] text-[#263330]'
+                }`}>
+                  {totalCampusActiveCount}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveScope('MY_REPORTS')}
+                className={`px-4 py-2 text-xs font-bold rounded-xl transition flex items-center gap-2 ${
+                  activeScope === 'MY_REPORTS'
+                    ? 'bg-[#315E55] text-white shadow-sm'
+                    : 'text-[#69736F] hover:text-[#263330] hover:bg-[#F3EEE5]'
+                }`}
+              >
+                <User className="w-3.5 h-3.5 text-[#E6B19A]" />
+                <span>My Reported Listings</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeScope === 'MY_REPORTS' ? 'bg-[#5F9688] text-white' : 'bg-[#E7E0D5] text-[#263330]'
+                }`}>
+                  {myReportsCount}
+                </span>
+              </button>
+            </div>
+
+            {activeScope === 'MY_REPORTS' && (
+              <span className="text-xs font-semibold text-[#315E55] bg-[#DDEBE5] px-3.5 py-1.5 rounded-xl border border-[#AFC7BE]/40">
+                👑 Showing listings reported by <strong>{currentUser.name}</strong>
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Filter Controls Bar */}
         <div className="bg-[#FFFCF7] p-6 rounded-3xl border border-[#E7E0D5] shadow-premium space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             
@@ -189,11 +265,11 @@ const BrowseItemsPage = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs font-semibold text-[#69736F]">
             <span>
-              Showing <strong className="text-[#263330]">{filteredLostItems.length}</strong> active lost listings
+              Showing <strong className="text-[#263330]">{filteredLostItems.length}</strong> {activeScope === 'MY_REPORTS' ? 'of your reported' : 'campus'} lost listings
             </span>
             <span className="flex items-center gap-1.5 text-[#315E55] font-bold">
               <span className="w-2 h-2 rounded-full bg-[#5F9688] animate-pulse"></span>
-              Real-Time Active Feed
+              Real-Time Feed
             </span>
           </div>
 
@@ -207,7 +283,33 @@ const BrowseItemsPage = () => {
                 />
               ))}
             </div>
+          ) : activeScope === 'MY_REPORTS' ? (
+            /* Empty State for My Listings */
+            <div className="bg-[#FFFCF7] rounded-3xl p-12 text-center border border-[#E7E0D5] shadow-premium space-y-4 max-w-lg mx-auto my-6">
+              <div className="w-16 h-16 bg-[#DDEBE5] text-[#315E55] rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-sm">
+                📦
+              </div>
+              <h3 className="text-xl font-black text-[#263330]">You have not reported any lost items</h3>
+              <p className="text-xs sm:text-sm text-[#69736F] max-w-md mx-auto font-medium">
+                Did you misplace something on campus? Create a lost report to list it on the noticeboard and activate matching!
+              </p>
+              <div className="pt-3 flex items-center justify-center gap-3">
+                <Link
+                  to="/report/lost"
+                  className="px-6 py-3 bg-[#E6B19A] hover:bg-[#D99A80] text-white font-bold text-xs rounded-2xl shadow-sm transition"
+                >
+                  🔴 Report a Lost Item
+                </Link>
+                <button
+                  onClick={() => setActiveScope('ALL')}
+                  className="px-6 py-3 bg-[#5F9688] hover:bg-[#315E55] text-white font-bold text-xs rounded-2xl shadow-sm transition"
+                >
+                  View All Campus Items
+                </button>
+              </div>
+            </div>
           ) : hasActiveFilters ? (
+            /* Empty State with Filters Active */
             <div className="bg-[#FFFCF7] rounded-3xl p-12 text-center border border-[#E7E0D5] shadow-premium space-y-4 max-w-lg mx-auto">
               <div className="w-16 h-16 bg-[#DDEBE5] text-[#315E55] rounded-full flex items-center justify-center mx-auto text-2xl">
                 🔍
@@ -224,6 +326,7 @@ const BrowseItemsPage = () => {
               </button>
             </div>
           ) : (
+            /* Empty State for General Clean Database */
             <div className="bg-[#FFFCF7] rounded-3xl p-12 text-center border border-[#E7E0D5] shadow-premium space-y-4 max-w-lg mx-auto my-6">
               <div className="w-16 h-16 bg-[#DDEBE5] text-[#315E55] rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-sm">
                 📦

@@ -27,7 +27,7 @@ const MatchesPage = () => {
     lostReports,
     foundReports,
     linkFoundToLostReport,
-    startConversationWithFinder,
+    startConversation,
   } = useItems();
   const { currentUser } = useAuth();
 
@@ -60,18 +60,22 @@ const MatchesPage = () => {
   const [linkedSuccessLostId, setLinkedSuccessLostId] = useState(null);
 
   // Handle Finder selecting "FOUND THIS ITEM" (Section 19)
-  const handleFinderSelectMatch = (foundId, lostId) => {
-    const conv = linkFoundToLostReport(foundId, lostId);
+  const handleFinderSelectMatch = async (foundId, lostId) => {
+    const conv = await linkFoundToLostReport(foundId, lostId);
     setLinkedSuccessLostId(lostId);
     setTimeout(() => {
-      navigate(`/messages?conv=${conv.id}`);
+      navigate(`/messages?conv=${conv?.id || ''}`);
     }, 1200);
   };
 
-  // Handle Lost User clicking "PING FINDER" (Section 21)
-  const handlePingFinder = (lostId, foundId) => {
-    const conv = startConversationWithFinder(lostId, foundId, currentUser);
-    navigate(`/messages?conv=${conv.id}`);
+  // Handle User clicking "PING" (Message the person who lost it)
+  const handlePing = async (lostId, foundId) => {
+    const conv = await startConversation(lostId, foundId, currentUser);
+    if (conv?.id) {
+      navigate(`/messages?conv=${conv.id}`);
+    } else {
+      navigate('/messages');
+    }
   };
 
   return (
@@ -226,15 +230,15 @@ const MatchesPage = () => {
                         <span>FOUND THIS ITEM</span>
                       </button>
 
-                      {/* LOST USER ACTION: "PING FINDER" */}
+                      {/* PING ACTION: "PING" */}
                       <button
                         onClick={() =>
-                          handlePingFinder(topMatch.lostReport.id, topMatch.foundReport.id)
+                          handlePing(topMatch.lostReport.id, topMatch.foundReport.id)
                         }
                         className="w-full py-3.5 bg-[#FFFCF7] hover:bg-[#F3EEE5] text-[#315E55] border border-[#AFC7BE] font-bold text-xs rounded-2xl transition flex items-center justify-center gap-2"
                       >
                         <MessageSquare className="w-4 h-4 text-[#5F9688]" />
-                        <span>Ping Finder (Ask in Chat)</span>
+                        <span>Ping</span>
                       </button>
                     </>
                   )}
@@ -320,6 +324,13 @@ const MatchesPage = () => {
                     >
                       <span>FOUND THIS ITEM</span>
                       <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handlePing(m.lostReport.id, m.foundReport.id)}
+                      className="px-3.5 py-2.5 bg-[#FFFCF7] hover:bg-[#F3EEE5] text-[#315E55] border border-[#AFC7BE] font-bold text-xs rounded-2xl transition flex items-center gap-1.5"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-[#5F9688]" />
+                      <span>Ping</span>
                     </button>
                     <Link
                       to={`/items/${m.lostReport.id}`}

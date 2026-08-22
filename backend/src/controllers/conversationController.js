@@ -48,29 +48,40 @@ export const createConversation = async (req, res, next) => {
     const lostReport = await lostReportRepository.findById(lostReportId);
     const foundReport = await foundReportRepository.findById(foundReportId);
 
-    if (!lostReport || !foundReport) {
+    if (!lostReport && !foundReport) {
       return sendError(res, 'Lost or found report not found.', 'NOT_FOUND', 404);
     }
 
     let existing = await conversationRepository.findOne(
       (c) =>
-        String(c.lostReportId) === String(lostReportId) &&
-        String(c.foundReportId) === String(foundReportId)
+        (lostReportId && String(c.lostReportId) === String(lostReportId)) &&
+        (!foundReportId || String(c.foundReportId) === String(foundReportId))
     );
 
     if (existing) {
       return sendSuccess(res, { conversation: existing });
     }
 
+    const isCurrentUserFinder = foundReport ? String(req.user.id) === String(foundReport.finderId) : true;
+    const finderId = foundReport?.finderId || (isCurrentUserFinder ? req.user.id : 'finder_id');
+    const finderName = foundReport?.finderName || (isCurrentUserFinder ? req.user.name : 'Finder');
+    const claimantId = lostReport?.userId || (!isCurrentUserFinder ? req.user.id : 'claimant_id');
+    const claimantName = lostReport?.userName || (!isCurrentUserFinder ? req.user.name : 'Item Owner');
+    const itemName = lostReport?.itemName || foundReport?.itemName || 'Item';
+
+    const initialMessageText = isCurrentUserFinder
+      ? `Hi ${claimantName}! I found an item matching your lost report for "${itemName}". Let's connect and verify.`
+      : `Hi! I received a match notification regarding my lost "${itemName}". I believe you may have found it.`;
+
     const newConv = {
       id: `conv_${uuidv4().substring(0, 8)}`,
-      lostReportId: lostReport.id,
-      foundReportId: foundReport.id,
-      lostItemName: lostReport.itemName,
-      finderId: foundReport.finderId,
-      finderName: foundReport.finderName,
-      claimantId: req.user.id,
-      claimantName: req.user.name,
+      lostReportId: lostReport?.id || lostReportId,
+      foundReportId: foundReport?.id || foundReportId,
+      lostItemName: itemName,
+      finderId: finderId,
+      finderName: finderName,
+      claimantId: claimantId,
+      claimantName: claimantName,
       status: 'IN_PROGRESS',
       verificationRating: VERIFICATION_STATUS.PENDING,
       handoverDetails: {
@@ -85,7 +96,7 @@ export const createConversation = async (req, res, next) => {
           id: `msg_${Date.now()}`,
           senderId: req.user.id,
           senderName: req.user.name,
-          text: `Hi! I received a match notification regarding my lost "${lostReport.itemName}". I believe you may have found it.`,
+          text: initialMessageText,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           isVerificationPrompt: false,
           createdAt: new Date().toISOString(),
@@ -97,14 +108,17 @@ export const createConversation = async (req, res, next) => {
 
     const created = await conversationRepository.create(newConv);
 
-    // Notify Finder
-    await notificationService.createNotification({
-      userId: foundReport.finderId,
-      title: '💬 Claimant Pinged You',
-      message: `${req.user.name} initiated chat regarding the item you found.`,
-      link: `/messages?conv=${created.id}`,
-      type: 'MESSAGE',
-    });
+    // Notify the other party
+    const notifyRecipientId = isCurrentUserFinder ? claimantId : finderId;
+    if (notifyRecipientId && String(notifyRecipientId) !== String(req.user.id)) {
+      await notificationService.createNotification({
+        userId: notifyRecipientId,
+        title: isCurrentUserFinder ? '💬 Finder Pinged You' : '💬 Claimant Pinged You',
+        message: `${req.user.name} initiated chat regarding "${itemName}".`,
+        link: `/messages?conv=${created.id}`,
+        type: 'MESSAGE',
+      });
+    }
 
     return sendSuccess(res, { conversation: created }, 201, 'Conversation created.');
   } catch (error) {

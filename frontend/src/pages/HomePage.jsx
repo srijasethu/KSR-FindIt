@@ -201,7 +201,7 @@ const HomePage = () => {
                   className="w-full md:w-auto px-6 py-3 bg-[#5F9688] hover:bg-[#315E55] text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <MessageSquare className="w-4 h-4" />
-                  <span>Ping Finder</span>
+                  <span>Ping</span>
                 </Link>
 
                 <Link

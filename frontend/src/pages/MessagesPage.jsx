@@ -53,13 +53,23 @@ const MessagesPage = () => {
     }
   }, [convIdFromUrl, conversations, activeConvId]);
 
-  // Current Active Conversation Thread
-  const activeConv = conversations.find((c) => c.id === activeConvId) || conversations[0];
-  const targetLost = lostReports.find((l) => l.id === activeConv?.lostReportId);
-  const targetFound = foundReports.find((f) => f.id === activeConv?.foundReportId);
+  const activeConv =
+    conversations.find((c) => String(c.id) === String(activeConvId)) || conversations[0];
+  const targetLost = lostReports.find(
+    (l) => String(l.id) === String(activeConv?.lostReportId)
+  );
+  const targetFound = foundReports.find(
+    (f) => String(f.id) === String(activeConv?.foundReportId)
+  );
 
-  const isFinder = currentUser?.id === activeConv?.finderId;
-  const isClaimant = currentUser?.id === activeConv?.claimantId;
+  const isFinder =
+    currentUser?.id === activeConv?.finderId || currentUser?.name === activeConv?.finderName;
+  const isClaimant =
+    currentUser?.id === activeConv?.claimantId || currentUser?.name === activeConv?.claimantName;
+
+  const recipientName = isFinder
+    ? (activeConv?.claimantName || 'Lost Item Owner')
+    : (activeConv?.finderName || 'Finder');
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -219,7 +229,7 @@ const MessagesPage = () => {
                     </span>
                   </div>
                   <h3 className="text-xs font-bold text-[#263330] mt-0.5">
-                    Claimant: {activeConv?.claimantName} ({activeConv?.claimantName === currentUser?.name ? 'You' : 'Claimant'})
+                    Lost Report by: <strong>{activeConv?.claimantName}</strong> {activeConv?.claimantName === currentUser?.name ? '(You)' : ''}
                   </h3>
                 </div>
               </div>
@@ -454,7 +464,7 @@ const MessagesPage = () => {
                 placeholder={
                   isResolved
                     ? 'This report is completed and resolved.'
-                    : `Message ${isFinder ? activeConv?.claimantName : activeConv?.finderName}...`
+                    : `Message ${recipientName}...`
                 }
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}

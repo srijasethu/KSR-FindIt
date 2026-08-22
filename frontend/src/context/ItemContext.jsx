@@ -236,7 +236,11 @@ export const ItemProvider = ({ children }) => {
       if (match) {
         const selectRes = await matchApi.selectMatch(match.id);
         if (selectRes?.data?.conversation) {
-          setConversations((prev) => [selectRes.data.conversation, ...prev]);
+          const conv = selectRes.data.conversation;
+          setConversations((prev) => [conv, ...prev.filter((c) => c.id !== conv.id)]);
+          showToast('Match relationship created. Owner notified.');
+          fetchAllData();
+          return conv;
         }
       }
       showToast('Match relationship created. Owner notified.');
@@ -245,15 +249,98 @@ export const ItemProvider = ({ children }) => {
       console.error('Error linking found item:', err);
       showToast('Match notification sent to owner.');
     }
+
+    return await startConversation(lostReportId, foundReportId);
+  };
+
+  // START CONVERSATION / PING (From Match Hub or Item Listings)
+  const startConversation = async (lostReportId, foundReportId, user) => {
+    try {
+      const res = await conversationApi.create({ lostReportId, foundReportId });
+      if (res?.data?.conversation) {
+        const conv = res.data.conversation;
+        setConversations((prev) => {
+          const exists = prev.find((c) => c.id === conv.id);
+          if (exists) {
+            return prev.map((c) => (c.id === conv.id ? conv : c));
+          }
+          return [conv, ...prev];
+        });
+        showToast('Conversation opened.');
+        return conv;
+      }
+    } catch (err) {
+      console.warn('Backend create conversation returned fallback:', err);
+    }
+
+    // Local / Offline conversation generation
+    const targetLost = lostReports.find((l) => String(l.id) === String(lostReportId));
+    const targetFound = foundReports.find((f) => String(f.id) === String(foundReportId));
+    
+    // Check if matching conversation already exists in state
+    const existingConv = conversations.find(
+      (c) =>
+        (c.lostReportId && String(c.lostReportId) === String(lostReportId)) &&
+        (!foundReportId || String(c.foundReportId) === String(foundReportId))
+    );
+
+    if (existingConv) {
+      return existingConv;
+    }
+
+    const isCurrentUserFinder = targetFound ? String(user?.id) === String(targetFound?.finderId) : true;
+    const finderName = targetFound?.finderName || (isCurrentUserFinder ? (user?.name || 'You') : 'Finder');
+    const claimantName = targetLost?.userName || (!isCurrentUserFinder ? (user?.name || 'You') : 'Lost Item Owner');
+    const itemName = targetLost?.itemName || targetFound?.itemName || 'Item';
+
+    const convId = `conv_${lostReportId || 'lost'}_${foundReportId || 'found'}_${Date.now().toString().slice(-4)}`;
+    const newLocalConv = {
+      id: convId,
+      lostReportId: targetLost?.id || lostReportId,
+      foundReportId: targetFound?.id || foundReportId,
+      lostItemName: itemName,
+      finderId: targetFound?.finderId || (isCurrentUserFinder ? user?.id : 'finder_id'),
+      finderName: finderName,
+      claimantId: targetLost?.userId || (!isCurrentUserFinder ? user?.id : 'claimant_id'),
+      claimantName: claimantName,
+      status: 'IN_PROGRESS',
+      verificationRating: 'PENDING',
+      handoverDetails: {
+        locationId: 'sec_office',
+        locationName: 'College Security Office (Main Gate)',
+        finderConfirmed: false,
+        ownerConfirmed: false,
+        scheduledTime: 'Pending arrangement',
+      },
+      messages: [
+        {
+          id: `msg-${Date.now()}`,
+          senderId: user?.id || 'current_user',
+          senderName: user?.name || 'You',
+          text: isCurrentUserFinder
+            ? `Hi ${claimantName}! I found an item matching your lost report for "${itemName}". Let's connect and verify.`
+            : `Hi! I received a match notification regarding my lost "${itemName}". I believe you may have found it.`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          isVerificationPrompt: false,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      createdAt: new Date().toISOString(),
+      lastMessageAt: new Date().toISOString(),
+    };
+
+    setConversations((prev) => [newLocalConv, ...prev]);
+    showToast('Conversation opened.');
+    return newLocalConv;
   };
 
   // 10. SEND CHAT MESSAGE (Section 41)
   const sendMessage = async (conversationId, sender, text, isVerificationPrompt = false) => {
-    if (!text.trim()) return;
+    if (!text || !text.trim()) return;
 
     try {
       const res = await conversationApi.sendMessage(conversationId, {
-        text,
+        text: text.trim(),
         isVerificationPrompt,
       });
 
@@ -264,7 +351,23 @@ export const ItemProvider = ({ children }) => {
       }
       showToast('Message sent.');
     } catch (err) {
-      console.error('Error sending message:', err);
+      console.warn('Sending message with local fallback:', err);
+      const newMsg = {
+        id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        senderId: sender?.id || 'current_user',
+        senderName: sender?.name || 'You',
+        text: text.trim(),
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isVerificationPrompt: Boolean(isVerificationPrompt),
+        createdAt: new Date().toISOString(),
+      };
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === conversationId
+            ? { ...c, messages: [...(c.messages || []), newMsg], lastMessageAt: new Date().toISOString() }
+            : c
+        )
+      );
       showToast('Message sent.');
     }
   };
@@ -285,6 +388,18 @@ export const ItemProvider = ({ children }) => {
       }
     } catch (err) {
       console.error('Error updating verification:', err);
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === conversationId
+            ? {
+                ...c,
+                verificationRating: rating,
+                status: rating === 'VERIFIED' ? 'VERIFIED' : rating === 'DISPUTED' ? 'DISPUTED' : c.status,
+                verificationNotes: notes,
+              }
+            : c
+        )
+      );
     }
   };
 
@@ -304,6 +419,22 @@ export const ItemProvider = ({ children }) => {
       showToast('Handover location updated.');
     } catch (err) {
       console.error('Error updating handover:', err);
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === conversationId
+            ? {
+                ...c,
+                status: 'HANDOVER_SCHEDULED',
+                handoverDetails: {
+                  ...c.handoverDetails,
+                  locationId,
+                  locationName,
+                  scheduledTime: scheduledTime || c.handoverDetails?.scheduledTime,
+                },
+              }
+            : c
+        )
+      );
     }
   };
 
@@ -323,6 +454,22 @@ export const ItemProvider = ({ children }) => {
       }
     } catch (err) {
       console.error('Error confirming handover:', err);
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id !== conversationId) return c;
+          const updatedHandover = {
+            ...c.handoverDetails,
+            finderConfirmed: role === 'FINDER' ? true : c.handoverDetails?.finderConfirmed,
+            ownerConfirmed: role === 'OWNER' ? true : c.handoverDetails?.ownerConfirmed,
+          };
+          const both = updatedHandover.finderConfirmed && updatedHandover.ownerConfirmed;
+          return {
+            ...c,
+            status: both ? 'RESOLVED' : c.status,
+            handoverDetails: updatedHandover,
+          };
+        })
+      );
     }
   };
 
@@ -375,6 +522,8 @@ export const ItemProvider = ({ children }) => {
         editFoundReport,
         deleteFoundReport,
         linkFoundToLostReport,
+        startConversation,
+        startConversationWithFinder: startConversation,
         sendMessage,
         updateVerification,
         updateHandoverLocation,
