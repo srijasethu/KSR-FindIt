@@ -1,0 +1,58 @@
+[
+  {
+    "id": "user_vignesh",
+    "name": "Vignesh",
+    "email": "vignesh.student@ksr.edu",
+    "password": "$2a$10$RwuV0izvJ1BFAPvhI24.iOr3UesWIjU4if/kHA4iFUr2I.VoZzGxu",
+    "role": "USER",
+    "roleTitle": "Lost Reporter",
+    "department": "Computer Science & Engineering",
+    "collegeId": "KSR-2024-CSE-042",
+    "avatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80",
+    "trustScore": "⭐ Verified Student",
+    "itemsReturned": 3,
+    "createdAt": "2026-08-22T08:38:13.183Z"
+  },
+  {
+    "id": "user_srija",
+    "name": "Srija Sethu",
+    "email": "srijasethu@ksr.edu",
+    "password": "$2a$10$RwuV0izvJ1BFAPvhI24.iOr3UesWIjU4if/kHA4iFUr2I.VoZzGxu",
+    "role": "USER",
+    "roleTitle": "Good Samaritan Finder",
+    "department": "Information Technology",
+    "collegeId": "KSR-2024-IT-088",
+    "avatar": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80",
+    "trustScore": "⭐ Trusted Finder",
+    "itemsReturned": 5,
+    "createdAt": "2026-08-22T08:38:13.184Z"
+  },
+  {
+    "id": "user_arun",
+    "name": "Arun Kumar",
+    "email": "arun.student@ksr.edu",
+    "password": "$2a$10$RwuV0izvJ1BFAPvhI24.iOr3UesWIjU4if/kHA4iFUr2I.VoZzGxu",
+    "role": "USER",
+    "roleTitle": "Secondary Claimant",
+    "department": "Electronics & Communication",
+    "collegeId": "KSR-2024-ECE-019",
+    "avatar": "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=200&q=80",
+    "trustScore": "⭐ Campus Member",
+    "itemsReturned": 1,
+    "createdAt": "2026-08-22T08:38:13.184Z"
+  },
+  {
+    "id": "user_admin",
+    "name": "Campus Security Desk",
+    "email": "admin.security@ksr.edu",
+    "password": "$2a$10$lgyGEu1xQborfNneWVrMluPyr6qMDVqtPwn0JauqikulXfgISO7eu",
+    "role": "ADMIN",
+    "roleTitle": "Campus Authority / Security",
+    "department": "Campus Security & Administration",
+    "collegeId": "KSR-ADMIN-SEC-01",
+    "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+    "trustScore": "🛡️ Campus Authority",
+    "itemsReturned": 140,
+    "createdAt": "2026-08-22T08:38:13.184Z"
+  }
+]

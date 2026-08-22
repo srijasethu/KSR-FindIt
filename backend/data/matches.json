@@ -1,0 +1,21 @@
+[
+  {
+    "id": "match_airpods_01",
+    "lostReportId": "lost-101",
+    "foundReportId": "found-201",
+    "overallScore": 93,
+    "matchStrength": "STRONG_MATCH",
+    "status": "SELECTED",
+    "scores": {
+      "image": 95,
+      "location": 100,
+      "category": 100,
+      "time": 98,
+      "description": 65
+    },
+    "distanceMeters": 25,
+    "locationSummary": "Very close match (within ~25m at College Canteen)",
+    "timeDifferenceText": "Lost around 10:30 AM • Found around 11:00 AM",
+    "createdAt": "2026-08-22T08:38:13.184Z"
+  }
+]

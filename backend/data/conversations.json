@@ -1,0 +1,53 @@
+[
+  {
+    "id": "conv-airpods-01",
+    "matchId": "match_airpods_01",
+    "lostReportId": "lost-101",
+    "foundReportId": "found-201",
+    "lostItemName": "Apple AirPods Pro (2nd Gen)",
+    "finderId": "user_srija",
+    "finderName": "Srija Sethu",
+    "claimantId": "user_vignesh",
+    "claimantName": "Vignesh",
+    "status": "IN_PROGRESS",
+    "verificationRating": "STRONG",
+    "handoverDetails": {
+      "locationId": "sec_office",
+      "locationName": "College Security Office (Main Gate)",
+      "finderConfirmed": false,
+      "ownerConfirmed": false,
+      "scheduledTime": "Today at 01:30 PM"
+    },
+    "messages": [
+      {
+        "id": "msg-1",
+        "senderId": "user_vignesh",
+        "senderName": "Vignesh",
+        "text": "Hi Srija, I got a notification that you may have found my AirPods Pro near the Canteen this morning. Thank you so much for reporting it!",
+        "timestamp": "11:15 AM",
+        "isVerificationPrompt": false,
+        "createdAt": "2026-08-22T08:38:13.184Z"
+      },
+      {
+        "id": "msg-2",
+        "senderId": "user_srija",
+        "senderName": "Srija Sethu",
+        "text": "Hey Vignesh! I did find a pair near table #4. To make sure they are really yours, could you describe any unique markings, stickers, or what name appears when connecting?",
+        "timestamp": "11:18 AM",
+        "isVerificationPrompt": true,
+        "createdAt": "2026-08-22T08:38:13.184Z"
+      },
+      {
+        "id": "msg-3",
+        "senderId": "user_vignesh",
+        "senderName": "Vignesh",
+        "text": "Yes! The case has a small blue anime character sticker on the back, and when you open the lid, the Bluetooth popup says \"Vignesh's AirPods Pro\". There is also a tiny scratch on the right stem.",
+        "timestamp": "11:20 AM",
+        "isVerificationPrompt": false,
+        "createdAt": "2026-08-22T08:38:13.184Z"
+      }
+    ],
+    "createdAt": "2026-08-22T08:38:13.184Z",
+    "lastMessageAt": "2026-08-22T08:38:13.184Z"
+  }
+]
